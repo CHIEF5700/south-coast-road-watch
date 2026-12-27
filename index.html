@@ -24,7 +24,7 @@ main{flex:1;min-height:0;display:flex;position:relative}
 .fab{position:absolute;right:12px;bottom:28px;width:44px;height:44px;border-radius:10px;border:0;background:#fffffff2;box-shadow:0 1px 5px #0005;z-index:5;display:grid;place-items:center;padding:0;color:#007aff;-webkit-tap-highlight-color:transparent}
 .fab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .fab.on svg{fill:currentColor}
-.hint{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:999px;font-weight:600;font-size:14px;box-shadow:0 2px 8px #0004;display:none;z-index:5;text-align:center}
+.hint{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:999px;font-weight:600;font-size:14px;box-shadow:0 2px 8px #0004;display:none;z-index:5;text-align:center;width:max-content;max-width:calc(100% - 24px);border-radius:16px}
 .hint.on{display:block}
 aside{width:370px;background:var(--panel);border-left:1px solid var(--line);overflow:auto;display:flex;flex-direction:column;gap:14px;padding:14px 16px calc(18px + env(safe-area-inset-bottom))}
 aside h2{font:700 17px/1.1 var(--display);text-transform:uppercase;letter-spacing:.05em;margin:0 0 8px}
@@ -375,6 +375,7 @@ function drawDraft(){if(!view)return;view.graphics.removeAll();if(me)view.graphi
   if(draft&&draft.lat!=null)view.graphics.add(new Graphic({geometry:{type:'point',longitude:draft.lon,latitude:draft.lat},symbol:{type:'simple-marker',style:'circle',size:22,color:[255,255,255,.7],outline:{color:[28,93,153],width:3}}}));}
 function updateSheet(){if(!draft)return;const sn=draft.lat!=null?snap(P(draft.lat,draft.lon),30):null;
   $('whereTxt').textContent=draft.lat!=null?'Location: '+(sn?sn.ch.name+', ':'')+nearPlace(draft.lat,draft.lon):'Location: tap the map, or use your location';
+  $('hint').textContent=draft.lat!=null?'Spot set: '+(sn?sn.ch.name+', ':'')+nearPlace(draft.lat,draft.lon)+'. Tap again to move it':'Tap the map where it is';
   $('btnPost').disabled=!(draft.lat!=null&&draft.type);}
 function openSheet(){if(!canPost){setMsg('');}draft={type:null,lat:null,lon:null};const tb=$('typeBtns');tb.replaceChildren();
   for(const [id,t] of Object.entries(TYPES)){const b=el('button',null,t);b.prepend(iconImg(id));b.type='button';b.dataset.id=id;b.setAttribute('aria-pressed','false');
@@ -416,7 +417,14 @@ $('locBtn').onclick=()=>locate(p=>{showMe(p,true);locOn(true);},()=>{locOn(false
     reports.renderer={type:'unique-value',field:'type',defaultSymbol:{type:'picture-marker',url:iconURL('other'),width:'30px',height:'30px'},uniqueValueInfos:Object.keys(ICON).map(k=>({value:k,symbol:{type:'picture-marker',url:iconURL(k),width:'30px',height:'30px'}}))};reports.refreshInterval=closures.refreshInterval=0.5;
     canPost=!!(reports.capabilities&&reports.capabilities.operations&&reports.capabilities.operations.supportsAdd);
     status.textContent=canPost?'Live':'Live. Reporting opens soon';
-    view.on('click',async ev=>{const pt=ev.mapPoint;if(draft){draft.lat=pt.latitude;draft.lon=pt.longitude;const sn=snap(P(draft.lat,draft.lon),15);if(sn){const ll=LL(sn.x,sn.y);draft.lat=ll[0];draft.lon=ll[1];}drawDraft();updateSheet();return;}
+    // Setting the report spot: take the tap three ways (the map's instant tap, its normal click, and the raw touch), so a tap is not lost on phones
+    const setSpot=pt=>{if(!draft||!pt)return;draft.lat=pt.latitude;draft.lon=pt.longitude;const sn=snap(P(draft.lat,draft.lon),15);if(sn){const ll=LL(sn.x,sn.y);draft.lat=ll[0];draft.lon=ll[1];}drawDraft();updateSheet();};
+    view.on('immediate-click',ev=>setSpot(ev.mapPoint));
+    {const mapEl=$('map');let pd=null;
+      mapEl.addEventListener('pointerdown',e=>{pd=e.isPrimary===false?null:{x:e.clientX,y:e.clientY,t:Date.now()};},true);
+      mapEl.addEventListener('pointerup',e=>{const d=pd;pd=null;if(!draft||!d||(e.target.closest&&e.target.closest('.esri-ui')))return;
+        if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<12&&Date.now()-d.t<800){const r=mapEl.getBoundingClientRect();try{setSpot(view.toMap({x:e.clientX-r.left,y:e.clientY-r.top}));}catch(err){}}},true);}
+    view.on('click',async ev=>{const pt=ev.mapPoint;if(draft){setSpot(pt);return;}
       const hit=await view.hitTest(ev,{include:[reports,closures,ctLayer]});const r=hit.results.find(x=>x.graphic&&x.graphic.layer);if(!r){$('peek').classList.remove('on');return;}
       const lyr=r.graphic.layer,key=lyr===ctLayer?r.graphic.attributes.key:(lyr===closures?'closure':'report')+r.graphic.attributes[lyr.objectIdField];selected=key;render();showPeek(key);
       const c=[...document.querySelectorAll('.item')].find(e=>e.dataset.key===key);if(c)c.scrollIntoView({block:'nearest'});});
