@@ -60,6 +60,17 @@ aside h2{font:700 17px/1.1 var(--display);text-transform:uppercase;letter-spacin
 .sheet input{font:inherit;font-size:16px;padding:9px;border:1px solid var(--line);border-radius:6px}
 .where{font-size:14px;padding:8px 9px;border-radius:6px;background:var(--paper)}
 .msg{font-size:14px;color:var(--official);min-height:1em}
+.types button img{width:24px;height:24px;vertical-align:-7px;margin-right:6px}
+.item .hd img{width:22px;height:22px;vertical-align:-6px;margin-right:6px}
+.peek{position:absolute;left:10px;right:10px;bottom:34px;max-width:420px;margin:0 auto;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:10px 12px;box-shadow:0 4px 14px #0005;z-index:6;display:none;font-size:14px;line-height:1.35}
+.peek.on{display:block}
+.peek h3{margin:0 0 4px;font-size:17px}.peek h3 img{width:26px;height:26px;vertical-align:-7px;margin-right:7px}
+.peek p{margin:2px 0}.peek .who{font-weight:600}
+.peek button{position:absolute;top:6px;right:8px;border:0;background:none;font-size:22px;line-height:1;padding:6px;cursor:pointer}
+.call911{border:2px solid #b42318;background:#fdecea;color:#7a1410;border-radius:8px;padding:9px 10px;font-size:15px;line-height:1.35}
+.call911 b{display:block;font-size:16px}
+.call911.hot{background:#b42318;color:#fff}
+.call911 a{display:inline-block;margin-top:6px;background:#fff;color:#b42318;font-weight:700;text-decoration:none;border:2px solid #b42318;border-radius:999px;padding:7px 14px}
 @media (max-width:699px){
  main{flex-direction:column}
  aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:62%;flex:0 0 auto;padding-top:8px;gap:10px}
@@ -76,6 +87,7 @@ aside h2{font:700 17px/1.1 var(--display);text-transform:uppercase;letter-spacin
  <div id="mapwrap">
   <div id="map" aria-label="Map of South Coast roads, closures and community reports"></div>
   <div class="hint" id="hint">Tap the map where it is</div>
+  <div class="peek" id="peek" aria-live="polite"></div>
   <button type="button" class="fab" id="locBtn" aria-label="Center the map on my location">&#9678;</button>
  </div>
  <aside id="panel">
@@ -83,10 +95,12 @@ aside h2{font:700 17px/1.1 var(--display);text-transform:uppercase;letter-spacin
   <div class="acts"><button type="button" class="btn pri big" id="btnReport">Report a problem</button></div>
   <section class="sheet" id="sheet" aria-live="polite">
    <h2>Report a problem</h2>
+   <div class="call911" id="call911" role="alert"><b>Emergency? Call 911 first.</b><span id="call911txt">Posting here does not send help.</span><br><span>This map is not monitored by dispatchers.</span><br><a href="tel:911">Call 911</a></div>
    <div class="types" id="typeBtns"></div>
    <div class="where" id="whereTxt">Location: tap the map, or use your location</div>
    <div class="acts"><button type="button" class="btn sm" id="btnHere">Use my location</button></div>
    <label for="note">Details (optional)<input id="note" maxlength="140" autocomplete="off" placeholder="What did you see?"></label>
+   <label for="nick">Your nickname (optional)<input id="nick" maxlength="24" autocomplete="nickname" placeholder="Shows on your reports"></label>
    <div class="msg" id="sheetMsg"></div>
    <div class="acts"><button type="button" class="btn pri" id="btnPost" disabled>Post now</button><button type="button" class="btn" id="btnCancel">Cancel</button></div>
   </section>
@@ -206,6 +220,30 @@ for(const ex of EXITS){ex.rng=[];for(const [key,a,b] of ex.parts){
 const $=id=>document.getElementById(id);
 const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;};
 const KINDS={full:'Road closed',lane:'One lane, flagger'};
+const ICON={crash:['#b42318','<path stroke="none" d="M9 25v-5l3-1 2.5-5h11l2.5 5 3 1v5z"/><circle cx="14" cy="26" r="2.6" stroke="none"/><circle cx="26" cy="26" r="2.6" stroke="none"/><path fill="none" stroke-width="2" d="M20 6v4M13 8l2 3M27 8l-2 3"/>'],
+ tree:['#2f6f3e','<path stroke="none" d="M20 7l8 12h-4l6 8H10l6-8h-4z"/><rect x="18" y="27" width="4" height="5" stroke="none"/>'],
+ debris:['#7a5230','<path stroke="none" d="M8 29l4-9 6-2 4 6 1 5zM22 29l2-7 5-3 4 5-1 5zM15 16l3-5 5 1 1 5-5 2z"/>'],
+ flood:['#1c5d99','<path fill="none" stroke-width="2.6" d="M8 22c3-3 5-3 8 0s5 3 8 0 5-3 8 0M8 29c3-3 5-3 8 0s5 3 8 0 5-3 8 0"/><path stroke="none" d="M20 6c3 4 4.5 6 4.5 8a4.5 4.5 0 0 1-9 0c0-2 1.5-4 4.5-8z"/>'],
+ slow:['#c77700','<circle cx="20" cy="20" r="10" fill="none" stroke-width="2.6"/><path fill="none" stroke-width="2.6" d="M20 14v6l4 3"/>'],
+ animal:['#6b4fa0','<ellipse cx="20" cy="25" rx="6" ry="5" stroke="none"/><circle cx="12" cy="18" r="2.8" stroke="none"/><circle cx="17" cy="12.5" r="2.8" stroke="none"/><circle cx="23" cy="12.5" r="2.8" stroke="none"/><circle cx="28" cy="18" r="2.8" stroke="none"/>'],
+ other:['#d9480f','<path fill="none" stroke-width="4" d="M20 9v13"/><circle cx="20" cy="29" r="2.6" stroke="none"/>']};
+function iconURL(id){const [c,g]=ICON[id]||ICON.other;return 'data:image/svg+xml;base64,'+btoa('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="'+c+'" stroke="#fff" stroke-width="3"/><g fill="#fff" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">'+g+'</g></svg>');}
+function iconImg(id){const i=document.createElement('img');i.src=iconURL(id);i.alt='';return i;}
+const E911={crash:'Crash: call 911 before you post. Posting here does not send help.',tree:'Wires down: stay well back and call 911 before you post.',flood:'Flooding: if anyone is trapped or in danger, call 911 before you post.',debris:'If the road is blocked or anyone is hurt, call 911 before you post.',animal:'If there was a collision or anyone is hurt, call 911 before you post.',slow:'If this is an emergency, call 911 before you post.',other:'If anyone is in danger, call 911 before you post.'};
+const RESERVED=/chief|brigade|fire|lhfb|sheriff|police|chp|official|caltrans|911|captain|officer|county|admin|cert\b|oes\b/i;
+const clock=t=>t?new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
+function showPeek(key){const it=items.find(x=>x.key===key),bx=$('peek');if(!it){bx.classList.remove('on');return;}bx.replaceChildren();
+  const off=it.src==='closure',h=el('h3');if(!off)h.append(iconImg(it.type));h.append(document.createTextNode(off?(KINDS[it.kind]||'Closure'):(TYPES[it.type]||'Hazard')));bx.append(h);
+  const road=off&&it.road?it.road:(it.sn?it.sn.ch.name:'');bx.append(el('p',null,(road?road+', ':'')+nearPlace(it.lat,it.lon)));
+  if(off){bx.append(el('p','who','Official closure'+(it.by?', posted by '+it.by:'')));if(it.at)bx.append(el('p',null,'Posted '+clock(it.at)+' ('+ago(it.at)+')'));}
+  else{bx.append(el('p','who','Reported by '+(it.nick||'someone with no nickname')));
+    const f=it.first||it.at;if(f)bx.append(el('p',null,'First reported '+clock(f)+' ('+ago(f)+')'));
+    if(it.confirms&&it.at)bx.append(el('p',null,'Confirmed '+it.confirms+' time'+(it.confirms>1?'s':'')+', last '+ago(it.at)));}
+  if(it.note)bx.append(el('p',null,it.note));
+  const x=el('button',null,'\u00d7');x.type='button';x.setAttribute('aria-label','Close');x.onclick=()=>bx.classList.remove('on');bx.append(x);bx.classList.add('on');}
+function getNick(){try{return localStorage.getItem('rw_nick')||'';}catch(e){return '';}}
+function saveNick(n){try{localStorage.setItem('rw_nick',n);}catch(e){}}
+function cleanNick(s){return (s||'').replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ').trim().slice(0,24);}
 const TYPES={crash:'Crash',tree:'Tree or wires down',debris:'Rocks or debris',flood:'Flooding',slow:'Slow traffic',animal:'Animal on road',other:'Other hazard'};
 const ago=t=>{if(!t)return '';const m=Math.max(0,Math.round((Date.now()-t)/60e3));return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' hr ago';};
 let items=[],selected=null,draft=null,canPost=false,view=null,reports=null,closures=null,Graphic=null,me=null;
@@ -222,13 +260,13 @@ const exitEls=EXITS.map(ex=>{const li=el('li'),b=el('button','rowb');b.type='but
   return {ex,pill};});
 function render(){const box=$('items');box.replaceChildren();
   for(const it of items){const off=it.src==='closure',card=el('div','item'+(off?' official':'')+(it.key===selected?' sel':''));card.dataset.key=it.key;
-    const hd=el('div','hd');hd.append(el('b',null,off?(KINDS[it.kind]||'Closure'):(TYPES[it.type]||'Hazard')),el('span','tag'+(off?'':' c'),off?'Official':'Community'));card.append(hd);
+    const hd=el('div','hd');if(!off)hd.append(iconImg(it.type));hd.append(el('b',null,off?(KINDS[it.kind]||'Closure'):(TYPES[it.type]||'Hazard')),el('span','tag'+(off?'':' c'),off?'Official':'Community'));card.append(hd);
     const road=off&&it.road?it.road:(it.sn?it.sn.ch.name:'');card.append(el('p',null,(road?road+', ':'')+nearPlace(it.lat,it.lon)));
     if(it.note)card.append(el('p',null,it.note));
-    let meta=off?('Posted '+ago(it.at)+(it.by?' by '+it.by:'')+(it.reopen?'. Expected to reopen '+it.reopen:'')):('Last confirmed '+ago(it.at)+(it.confirms?'. Confirmed by '+it.confirms:''));
+    let meta=off?('Posted '+ago(it.at)+(it.by?' by '+it.by:'')+(it.reopen?'. Expected to reopen '+it.reopen:'')):((it.nick?'Reported by '+it.nick+'. ':'')+'Last confirmed '+ago(it.at)+(it.confirms?'. Confirmed by '+it.confirms:''));
     card.append(el('p','meta',meta+'.'));
     const acts=el('div','acts'),show=el('button','btn sm','Show on map');show.type='button';show.onclick=()=>{selected=it.key;render();view&&view.goTo({center:[it.lon,it.lat],zoom:15}).catch(()=>{});};acts.append(show);
-    if(!off&&canPost){const y=el('button','btn sm','Still there');y.type='button';y.onclick=()=>post({type:it.type,lat:it.lat,lon:it.lon,note:it.note,confirms:(it.confirms||0)+1},y);acts.append(y);}
+    if(!off&&canPost){const y=el('button','btn sm','Still there');y.type='button';y.onclick=()=>post({type:it.type,lat:it.lat,lon:it.lon,note:it.note,nick:it.nick||'',first:it.first||it.at,confirms:(it.confirms||0)+1},y);acts.append(y);}
     card.append(acts);box.append(card);}
   $('itemsEmpty').hidden=items.length>0;
   for(const e of exitEls){const s=exitState(e.ex);e.pill.textContent=LAB[s];e.pill.className='pill '+s;}}
@@ -236,7 +274,7 @@ async function loadItems(){if(!reports||!closures)return;const out=[];
   for(const [lyr,src] of [[closures,'closure'],[reports,'report']]){try{const q=lyr.createQuery();q.outFields=['*'];q.returnGeometry=true;q.outSpatialReference={wkid:4326};
       const fs=await lyr.queryFeatures(q);for(const f of fs.features){const a=f.attributes,g=f.geometry;if(!g)continue;const it={src,key:src+a[lyr.objectIdField],lat:g.latitude??g.y,lon:g.longitude??g.x};
         if(src==='closure')Object.assign(it,{kind:a.kind==='lane'?'lane':'full',road:a.road||'',note:a.reason||'',reopen:a.reopen_est||'',by:a.posted_by||'',at:a.start_time||0});
-        else Object.assign(it,{type:TYPES[a.type]?a.type:'other',note:a.note||'',confirms:+a.confirms||0,at:a.last_confirmed||0});
+        else Object.assign(it,{type:TYPES[a.type]?a.type:'other',note:a.note||'',nick:cleanNick(a.nickname),first:a.first_reported||0,confirms:+a.confirms||0,at:a.last_confirmed||0});
         it.sn=snap(P(it.lat,it.lon),60);out.push(it);}}catch(e){status.textContent='Could not refresh. Showing the last list';}}
   out.sort((a,b)=>(a.src==='closure'?0:1)-(b.src==='closure'?0:1)||b.at-a.at);items=out;render();}
 
@@ -248,20 +286,22 @@ function updateSheet(){if(!draft)return;const sn=draft.lat!=null?snap(P(draft.la
   $('whereTxt').textContent=draft.lat!=null?'Location: '+(sn?sn.ch.name+', ':'')+nearPlace(draft.lat,draft.lon):'Location: tap the map, or use your location';
   $('btnPost').disabled=!(draft.lat!=null&&draft.type);}
 function openSheet(){if(!canPost){setMsg('');}draft={type:null,lat:null,lon:null};const tb=$('typeBtns');tb.replaceChildren();
-  for(const [id,t] of Object.entries(TYPES)){const b=el('button',null,t);b.type='button';b.dataset.id=id;b.setAttribute('aria-pressed','false');
-    b.onclick=()=>{draft.type=id;for(const x of tb.children)x.setAttribute('aria-pressed',String(x.dataset.id===id));updateSheet();};tb.append(b);}
-  $('note').value='';setMsg(canPost?'':'Reporting is not open yet. You can try the form, but it will not post.');$('sheet').classList.add('on');$('hint').classList.add('on');panel.classList.add('open');updateSheet();}
+  for(const [id,t] of Object.entries(TYPES)){const b=el('button',null,t);b.prepend(iconImg(id));b.type='button';b.dataset.id=id;b.setAttribute('aria-pressed','false');
+    b.onclick=()=>{draft.type=id;$('call911txt').textContent=E911[id]||E911.other;$('call911').classList.add('hot');$('call911').scrollIntoView({block:'nearest'});for(const x of tb.children)x.setAttribute('aria-pressed',String(x.dataset.id===id));updateSheet();};tb.append(b);}
+  $('note').value='';$('nick').value=getNick();$('call911txt').textContent='Posting here does not send help.';$('call911').classList.remove('hot');setMsg(canPost?'':'Reporting is not open yet. You can try the form, but it will not post.');$('sheet').classList.add('on');$('hint').classList.add('on');panel.classList.add('open');updateSheet();}
 function closeSheet(){draft=null;$('sheet').classList.remove('on');$('hint').classList.remove('on');drawDraft();}
 $('btnReport').onclick=openSheet;$('btnCancel').onclick=closeSheet;
 $('btnHere').onclick=()=>locate(pos=>{if(!draft)return;draft.lat=pos.lat;draft.lon=pos.lon;drawDraft();updateSheet();},()=>setMsg('Could not get your location. Tap the map instead.'));
 let busy=false;
 async function post(r,btn){if(busy)return;if(!canPost){setMsg('Reporting is not open yet.');return;}busy=true;if(btn)btn.disabled=true;
-  try{const g=new Graphic({geometry:{type:'point',longitude:r.lon,latitude:r.lat},attributes:{type:r.type,note:(r.note||'').slice(0,140),confirms:r.confirms||0,cleared:0,last_confirmed:Date.now(),lat:+r.lat.toFixed(5),lon:+r.lon.toFixed(5)}});
+  try{const g=new Graphic({geometry:{type:'point',longitude:r.lon,latitude:r.lat},attributes:{type:r.type,nickname:cleanNick(r.nick),note:(r.note||'').slice(0,140),confirms:r.confirms||0,cleared:0,first_reported:r.first||Date.now(),last_confirmed:Date.now(),lat:+r.lat.toFixed(5),lon:+r.lon.toFixed(5)}});
     const res=await reports.applyEdits({addFeatures:[g]});const a=res.addFeatureResults&&res.addFeatureResults[0];if(!a||a.error)throw new Error('refused');
     closeSheet();reports.refresh();await loadItems();}
   catch(e){setMsg('Could not post. Check your signal and try again.');}
   busy=false;if(btn)btn.disabled=false;}
-$('btnPost').onclick=()=>{if(draft&&draft.lat!=null&&draft.type)post({type:draft.type,lat:draft.lat,lon:draft.lon,note:$('note').value.trim()},$('btnPost'));};
+$('btnPost').onclick=()=>{if(!(draft&&draft.lat!=null&&draft.type))return;const nk=cleanNick($('nick').value);
+  if(nk&&RESERVED.test(nk)){setMsg('Please pick a different nickname. Official-sounding names are reserved.');return;}
+  saveNick(nk);post({type:draft.type,lat:draft.lat,lon:draft.lon,note:$('note').value.trim(),nick:nk},$('btnPost'));};
 
 // ---- location ----
 const inBox=(lat,lon)=>lon>=BOX.xmin&&lon<=BOX.xmax&&lat>=BOX.ymin&&lat<=BOX.ymax;
@@ -280,12 +320,13 @@ $('locBtn').onclick=()=>locate(p=>showMe(p,true),()=>{status.textContent='Locati
     view.ui.move('zoom','top-right');await view.when();
     reports=map.layers.find(l=>/Community Reports/i.test(l.title||''));closures=map.layers.find(l=>/Road Closures/i.test(l.title||''));
     if(!reports||!closures){status.textContent='Map layers are missing';return;}
-    await Promise.all([reports.load(),closures.load()]);reports.outFields=closures.outFields=['*'];reports.refreshInterval=closures.refreshInterval=0.5;
+    await Promise.all([reports.load(),closures.load()]);reports.outFields=closures.outFields=['*'];
+    reports.renderer={type:'unique-value',field:'type',defaultSymbol:{type:'picture-marker',url:iconURL('other'),width:'30px',height:'30px'},uniqueValueInfos:Object.keys(ICON).map(k=>({value:k,symbol:{type:'picture-marker',url:iconURL(k),width:'30px',height:'30px'}}))};reports.refreshInterval=closures.refreshInterval=0.5;
     canPost=!!(reports.capabilities&&reports.capabilities.operations&&reports.capabilities.operations.supportsAdd);
     status.textContent=canPost?'Live':'Live. Reporting opens soon';
     view.on('click',async ev=>{const pt=ev.mapPoint;if(draft){draft.lat=pt.latitude;draft.lon=pt.longitude;const sn=snap(P(draft.lat,draft.lon),15);if(sn){const ll=LL(sn.x,sn.y);draft.lat=ll[0];draft.lon=ll[1];}drawDraft();updateSheet();return;}
-      const hit=await view.hitTest(ev,{include:[reports,closures]});const r=hit.results.find(x=>x.graphic&&x.graphic.layer);if(!r)return;
-      const lyr=r.graphic.layer,key=(lyr===closures?'closure':'report')+r.graphic.attributes[lyr.objectIdField];selected=key;panel.classList.add('open');render();
+      const hit=await view.hitTest(ev,{include:[reports,closures]});const r=hit.results.find(x=>x.graphic&&x.graphic.layer);if(!r){$('peek').classList.remove('on');return;}
+      const lyr=r.graphic.layer,key=(lyr===closures?'closure':'report')+r.graphic.attributes[lyr.objectIdField];selected=key;render();showPeek(key);
       const c=[...document.querySelectorAll('.item')].find(e=>e.dataset.key===key);if(c)c.scrollIntoView({block:'nearest'});});
     await loadItems();setInterval(loadItems,30000);
     locate(p=>showMe(p,true),()=>{});
