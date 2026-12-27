@@ -65,6 +65,7 @@ aside h2{font:700 17px/1.1 var(--display);text-transform:uppercase;letter-spacin
 .peek{position:absolute;left:10px;right:10px;bottom:34px;max-width:420px;margin:0 auto;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:10px 12px;box-shadow:0 4px 14px #0005;z-index:6;display:none;font-size:14px;line-height:1.35}
 .peek.on{display:block}
 .peek h3{margin:0 0 4px;font-size:17px}.peek h3 img{width:26px;height:26px;vertical-align:-7px;margin-right:7px}
+.peek .acts{margin-top:8px;display:flex;gap:8px}.peek .acts button{position:static;font:inherit;font-size:15px;font-weight:600;border:2px solid var(--ink);border-radius:999px;padding:8px 14px;background:#fff}.peek .acts button:disabled{opacity:.5}
 .peek p{margin:2px 0}.peek .who{font-weight:600}
 .peek button{position:absolute;top:6px;right:8px;border:0;background:none;font-size:22px;line-height:1;padding:6px;cursor:pointer}
 .call911{border:2px solid #b42318;background:#fdecea;color:#7a1410;border-radius:8px;padding:9px 10px;font-size:15px;line-height:1.35}
@@ -240,6 +241,12 @@ function showPeek(key){const it=items.find(x=>x.key===key),bx=$('peek');if(!it){
     const f=it.first||it.at;if(f)bx.append(el('p',null,'First reported '+clock(f)+' ('+ago(f)+')'));
     if(it.confirms&&it.at)bx.append(el('p',null,'Confirmed '+it.confirms+' time'+(it.confirms>1?'s':'')+', last '+ago(it.at)));}
   if(it.note)bx.append(el('p',null,it.note));
+  if(!off&&it.cleared)bx.append(el('p',null,'One person says this is cleared. One more removes it.'));
+  if(!off&&canPost){const acts=el('div','acts'),done=voted(it.g),base={type:it.type,lat:it.lat,lon:it.lon,note:it.note,nick:it.nick||'',first:it.first||it.at};
+    const y=el('button',null,'Still there'),n=el('button',null,'Cleared');y.type=n.type='button';y.disabled=n.disabled=done;
+    y.onclick=async()=>{markVoted(it.g);n.disabled=true;await post({...base,cleared:it.cleared||0,confirms:(it.confirms||0)+1},y);bx.classList.remove('on');};
+    n.onclick=async()=>{markVoted(it.g);y.disabled=true;await post({...base,at:it.at,confirms:it.confirms||0,cleared:(it.cleared||0)+1},n);bx.classList.remove('on');};
+    acts.append(y,n);bx.append(acts);if(done)bx.append(el('p','meta','You already answered on this one.'));}
   const x=el('button',null,'\u00d7');x.type='button';x.setAttribute('aria-label','Close');x.onclick=()=>bx.classList.remove('on');bx.append(x);bx.classList.add('on');}
 function getNick(){try{return localStorage.getItem('rw_nick')||'';}catch(e){return '';}}
 function saveNick(n){try{localStorage.setItem('rw_nick',n);}catch(e){}}
@@ -266,17 +273,26 @@ function render(){const box=$('items');box.replaceChildren();
     let meta=off?('Posted '+ago(it.at)+(it.by?' by '+it.by:'')+(it.reopen?'. Expected to reopen '+it.reopen:'')):((it.nick?'Reported by '+it.nick+'. ':'')+'Last confirmed '+ago(it.at)+(it.confirms?'. Confirmed by '+it.confirms:''));
     card.append(el('p','meta',meta+'.'));
     const acts=el('div','acts'),show=el('button','btn sm','Show on map');show.type='button';show.onclick=()=>{selected=it.key;render();view&&view.goTo({center:[it.lon,it.lat],zoom:15}).catch(()=>{});};acts.append(show);
-    if(!off&&canPost){const y=el('button','btn sm','Still there');y.type='button';y.onclick=()=>post({type:it.type,lat:it.lat,lon:it.lon,note:it.note,nick:it.nick||'',first:it.first||it.at,confirms:(it.confirms||0)+1},y);acts.append(y);}
+    if(!off&&canPost){const y=el('button','btn sm','Still there');y.type='button';y.onclick=()=>post({type:it.type,lat:it.lat,lon:it.lon,note:it.note,nick:it.nick||'',first:it.first||it.at,cleared:it.cleared||0,confirms:(it.confirms||0)+1},y);acts.append(y);}
     card.append(acts);box.append(card);}
   $('itemsEmpty').hidden=items.length>0;
   for(const e of exitEls){const s=exitState(e.ex);e.pill.textContent=LAB[s];e.pill.className='pill '+s;}}
 async function loadItems(){if(!reports||!closures)return;const out=[];
   for(const [lyr,src] of [[closures,'closure'],[reports,'report']]){try{const q=lyr.createQuery();q.outFields=['*'];q.returnGeometry=true;q.outSpatialReference={wkid:4326};
-      const fs=await lyr.queryFeatures(q);for(const f of fs.features){const a=f.attributes,g=f.geometry;if(!g)continue;const it={src,key:src+a[lyr.objectIdField],lat:g.latitude??g.y,lon:g.longitude??g.x};
+      const fs=await lyr.queryFeatures(q);for(const f of fs.features){const a=f.attributes,g=f.geometry;if(!g)continue;const it={src,oid:a[lyr.objectIdField],key:src+a[lyr.objectIdField],lat:g.latitude??g.y,lon:g.longitude??g.x};
         if(src==='closure')Object.assign(it,{kind:a.kind==='lane'?'lane':'full',road:a.road||'',note:a.reason||'',reopen:a.reopen_est||'',by:a.posted_by||'',at:a.start_time||0});
-        else Object.assign(it,{type:TYPES[a.type]?a.type:'other',note:a.note||'',nick:cleanNick(a.nickname),first:a.first_reported||0,confirms:+a.confirms||0,at:a.last_confirmed||0});
+        else Object.assign(it,{type:TYPES[a.type]?a.type:'other',note:a.note||'',nick:cleanNick(a.nickname),first:a.first_reported||0,cleared:+a.cleared||0,confirms:+a.confirms||0,at:a.last_confirmed||0});
         it.sn=snap(P(it.lat,it.lon),60);out.push(it);}}catch(e){status.textContent='Could not refresh. Showing the last list';}}
-  out.sort((a,b)=>(a.src==='closure'?0:1)-(b.src==='closure'?0:1)||b.at-a.at);items=out;render();}
+  // "Still there" and "Cleared" are posted as fresh copies (the public can only add), so fold copies of one report together
+  const groups=new Map(),keep=[],hide=[];
+  for(const it of out){if(it.src!=='report'){keep.push(it);continue;}it.g=[it.type,it.lat.toFixed(5),it.lon.toFixed(5),it.first||'x'].join('|');(groups.get(it.g)||groups.set(it.g,[]).get(it.g)).push(it);}
+  for(const g of groups.values()){g.sort((a,b)=>b.at-a.at||b.oid-a.oid);const top=g[0];top.confirms=Math.max(...g.map(x=>x.confirms));top.cleared=Math.max(...g.map(x=>x.cleared));
+    for(const x of g)if(x!==top)hide.push(x.oid);if(top.cleared>=2)hide.push(top.oid);else keep.push(top);}
+  try{const lv=await view.whenLayerView(reports);lv.filter=hide.length?{where:reports.objectIdField+' NOT IN ('+hide.join(',')+')'}:null;}catch(e){}
+  keep.sort((a,b)=>(a.src==='closure'?0:1)-(b.src==='closure'?0:1)||b.at-a.at);items=keep;render();
+  if($('peek').classList.contains('on')&&selected&&!items.find(x=>x.key===selected))$('peek').classList.remove('on');}
+function voted(g){try{return (JSON.parse(localStorage.getItem('rw_votes')||'[]')).includes(g);}catch(e){return false;}}
+function markVoted(g){try{const v=JSON.parse(localStorage.getItem('rw_votes')||'[]');v.push(g);localStorage.setItem('rw_votes',JSON.stringify(v.slice(-200)));}catch(e){}}
 
 // ---- reporting ----
 function setMsg(t){$('sheetMsg').textContent=t;}
@@ -294,7 +310,7 @@ $('btnReport').onclick=openSheet;$('btnCancel').onclick=closeSheet;
 $('btnHere').onclick=()=>locate(pos=>{if(!draft)return;draft.lat=pos.lat;draft.lon=pos.lon;drawDraft();updateSheet();},()=>setMsg('Could not get your location. Tap the map instead.'));
 let busy=false;
 async function post(r,btn){if(busy)return;if(!canPost){setMsg('Reporting is not open yet.');return;}busy=true;if(btn)btn.disabled=true;
-  try{const g=new Graphic({geometry:{type:'point',longitude:r.lon,latitude:r.lat},attributes:{type:r.type,nickname:cleanNick(r.nick),note:(r.note||'').slice(0,140),confirms:r.confirms||0,cleared:0,first_reported:r.first||Date.now(),last_confirmed:Date.now(),lat:+r.lat.toFixed(5),lon:+r.lon.toFixed(5)}});
+  try{const g=new Graphic({geometry:{type:'point',longitude:r.lon,latitude:r.lat},attributes:{type:r.type,nickname:cleanNick(r.nick),note:(r.note||'').slice(0,140),confirms:r.confirms||0,cleared:r.cleared||0,first_reported:r.first||Date.now(),last_confirmed:r.at||Date.now(),lat:+r.lat.toFixed(5),lon:+r.lon.toFixed(5)}});
     const res=await reports.applyEdits({addFeatures:[g]});const a=res.addFeatureResults&&res.addFeatureResults[0];if(!a||a.error)throw new Error('refused');
     closeSheet();reports.refresh();await loadItems();}
   catch(e){setMsg('Could not post. Check your signal and try again.');}
