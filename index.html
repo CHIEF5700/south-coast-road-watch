@@ -235,7 +235,7 @@ for(const ex of EXITS){ex.rng=[];for(const [key,a,b] of ex.parts){
 const $=id=>document.getElementById(id);
 const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;};
 const KINDS={full:'Road closed',lane:'One lane, flagger',lane1:'Lane closed',moving:'Moving roadwork'};
-function ctIcons(){ICON.ctfull=['#b42318','<rect x="9" y="16.5" width="22" height="7" rx="1.5" stroke="none"/>'];
+function ctIcons(){ICON.ctfull=SIGN;
 ICON.ctwork=['#e8590c','<path stroke="none" d="M17.5 8h5l5.5 19h-16z"/><rect x="9" y="28" width="22" height="3.5" rx="1" stroke="none"/><path stroke="#e8590c" stroke-width="2.4" fill="none" d="M15 18h10M13.5 23h13"/>'];}
 // ---- Caltrans (District 4 open data: lane closures and message signs). Read straight from Caltrans by the browser.
 const CT='https://cwwp2.dot.ca.gov/data/d4/';let ct=[],ctLayer=null,ctOK=false;
@@ -268,26 +268,31 @@ async function loadCaltrans(){
       card.append(el('p','meta',lo.route.replace('SR-','Hwy ')+' '+(lo.direction||'')+', near '+(lo.nearbyPlace||lo.locationName)+'.'));bx.append(card);}
     $('signsEmpty').hidden=n>0;}catch(e){$('signsEmpty').hidden=false;$('signsEmpty').textContent='Caltrans signs could not be read right now.';}
   if(typeof loadItems==='function')loadItems();}
+const closureSymbol=k=>({type:'picture-marker',url:iconURL(closureIcon(k)),width:k==='full'?'40px':'32px',height:k==='full'?'40px':'32px'});
 function drawCaltrans(){const bx=$('planned');bx.replaceChildren();const pl=ct.filter(x=>x.planned).sort((a,b)=>a.at-b.at);
-  for(const it of pl){const card=el('div','item official');const hd=el('div','hd');hd.append(iconImg(it.kind==='full'?'ctfull':'ctwork'),el('b',null,KINDS[it.kind]),el('span','tag','Caltrans'));card.append(hd);
+  for(const it of pl){const card=el('div','item official');const hd=el('div','hd');hd.append(iconImg(closureIcon(it.kind)),el('b',null,KINDS[it.kind]),el('span','tag','Caltrans'));card.append(hd);
     card.append(el('p',null,it.road));card.append(el('p',null,it.note));card.append(el('p','meta',when(it.at)+' to '+(it.reopen||'until further notice')+'.'));
     const b=el('button','btn sm','Show on map');b.type='button';b.onclick=()=>view&&view.goTo({center:[it.lon,it.lat],zoom:14}).catch(()=>{});const a=el('div','acts');a.append(b);card.append(a);bx.append(card);}
   $('ctNote').hidden=pl.length>0;$('ctNote').textContent=ctOK?'Caltrans lists no roadwork on these roads in the next two days.':'Caltrans could not be read right now.';
-  if(ctLayer&&Graphic){ctLayer.removeAll();for(const it of ct)if(!it.planned)ctLayer.add(new Graphic({geometry:{type:'point',longitude:it.lon,latitude:it.lat},attributes:{key:it.key},symbol:{type:'picture-marker',url:iconURL(it.kind==='full'?'ctfull':'ctwork'),width:'32px',height:'32px'}}));}}
-const ICON={crash:['#b42318','<path stroke="none" d="M9 25v-5l3-1 2.5-5h11l2.5 5 3 1v5z"/><circle cx="14" cy="26" r="2.6" stroke="none"/><circle cx="26" cy="26" r="2.6" stroke="none"/><path fill="none" stroke-width="2" d="M20 6v4M13 8l2 3M27 8l-2 3"/>'],
+  if(ctLayer&&Graphic){ctLayer.removeAll();for(const it of ct)if(!it.planned)ctLayer.add(new Graphic({geometry:{type:'point',longitude:it.lon,latitude:it.lat},attributes:{key:it.key},symbol:closureSymbol(it.kind)}));}}
+const ICON={closed:['#8c1c13','<path fill="none" stroke-width="2.4" d="M13 11v18M27 11v18M10.5 29.5h5M24.5 29.5h5"/><rect x="8.5" y="13" width="23" height="8" rx="1" stroke="none"/><path fill="#8c1c13" stroke="none" d="M11 21l4.5-8h4L15 21zM20 21l4.5-8h4L24 21z"/>'],
+ crash:['#b42318','<path stroke="none" d="M9 25v-5l3-1 2.5-5h11l2.5 5 3 1v5z"/><circle cx="14" cy="26" r="2.6" stroke="none"/><circle cx="26" cy="26" r="2.6" stroke="none"/><path fill="none" stroke-width="2" d="M20 6v4M13 8l2 3M27 8l-2 3"/>'],
  tree:['#2f6f3e','<path stroke="none" d="M20 7l8 12h-4l6 8H10l6-8h-4z"/><rect x="18" y="27" width="4" height="5" stroke="none"/>'],
  debris:['#7a5230','<path stroke="none" d="M8 29l4-9 6-2 4 6 1 5zM22 29l2-7 5-3 4 5-1 5zM15 16l3-5 5 1 1 5-5 2z"/>'],
  flood:['#1c5d99','<path fill="none" stroke-width="2.6" d="M8 22c3-3 5-3 8 0s5 3 8 0 5-3 8 0M8 29c3-3 5-3 8 0s5 3 8 0 5-3 8 0"/><path stroke="none" d="M20 6c3 4 4.5 6 4.5 8a4.5 4.5 0 0 1-9 0c0-2 1.5-4 4.5-8z"/>'],
  slow:['#c77700','<circle cx="20" cy="20" r="10" fill="none" stroke-width="2.6"/><path fill="none" stroke-width="2.6" d="M20 14v6l4 3"/>'],
  animal:['#6b4fa0','<ellipse cx="20" cy="25" rx="6" ry="5" stroke="none"/><circle cx="12" cy="18" r="2.8" stroke="none"/><circle cx="17" cy="12.5" r="2.8" stroke="none"/><circle cx="23" cy="12.5" r="2.8" stroke="none"/><circle cx="28" cy="18" r="2.8" stroke="none"/>'],
  other:['#d9480f','<path fill="none" stroke-width="4" d="M20 9v13"/><circle cx="20" cy="29" r="2.6" stroke="none"/>']};
-function iconURL(id){const [c,g]=ICON[id]||ICON.other;return 'data:image/svg+xml;base64,'+btoa('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="'+c+'" stroke="#fff" stroke-width="3"/><g fill="#fff" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">'+g+'</g></svg>');}
+// Road closed: a square sign with a striped barricade for official and Caltrans closures, and a round badge for community reports, so the two are told apart at a glance
+const SIGN=[null,'<rect x="2" y="2" width="36" height="36" rx="6" fill="#fff" stroke="#b42318" stroke-width="3.5"/><path d="M11.5 9v23M28.5 9v23M8 32.5h7M25 32.5h7" stroke="#16302b" stroke-width="2.6" stroke-linecap="round"/>'+[11,20.5].map(y=>'<rect x="6.5" y="'+y+'" width="27" height="7" stroke="none"/><path stroke="none" fill="#d21f12" d="M6.5 '+(y+7)+'l4-7h5l-4 7zM15.5 '+(y+7)+'l4-7h5l-4 7zM24.5 '+(y+7)+'l4-7h5l-4 7z"/><rect x="6.5" y="'+y+'" width="27" height="7" fill="none" stroke="#b42318" stroke-width="1.2"/>').join('')];
+const closureIcon=k=>k==='full'?'ctfull':'ctwork';
+function iconURL(id){const [c,g]=ICON[id]||ICON.other;return 'data:image/svg+xml;base64,'+btoa('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">'+(c?'<circle cx="20" cy="20" r="18" fill="'+c+'" stroke="#fff" stroke-width="3"/>':'')+'<g fill="#fff" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">'+g+'</g></svg>');}
 function iconImg(id){const i=document.createElement('img');i.src=iconURL(id);i.alt='';return i;}
-const E911={crash:'Crash: call 911 before you post. Posting here does not send help.',tree:'Wires down: stay well back and call 911 before you post.',flood:'Flooding: if anyone is trapped or in danger, call 911 before you post.',debris:'If the road is blocked or anyone is hurt, call 911 before you post.',animal:'If there was a collision or anyone is hurt, call 911 before you post.',slow:'If this is an emergency, call 911 before you post.',other:'If anyone is in danger, call 911 before you post.'};
+const E911={closed:'If anyone is hurt, trapped or in danger, call 911 before you post.',crash:'Crash: call 911 before you post. Posting here does not send help.',tree:'Wires down: stay well back and call 911 before you post.',flood:'Flooding: if anyone is trapped or in danger, call 911 before you post.',debris:'If the road is blocked or anyone is hurt, call 911 before you post.',animal:'If there was a collision or anyone is hurt, call 911 before you post.',slow:'If this is an emergency, call 911 before you post.',other:'If anyone is in danger, call 911 before you post.'};
 const RESERVED=/chief|brigade|fire|lhfb|sheriff|police|chp|official|caltrans|911|captain|officer|county|admin|cert\b|oes\b/i;
 const clock=t=>t?new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
 function showPeek(key){const it=items.find(x=>x.key===key),bx=$('peek');if(!it){bx.classList.remove('on');return;}bx.replaceChildren();
-  const off=it.src==='closure',h=el('h3');if(!off)h.append(iconImg(it.type));h.append(document.createTextNode(off?(KINDS[it.kind]||'Closure'):(TYPES[it.type]||'Hazard')));bx.append(h);
+  const off=it.src==='closure',h=el('h3');h.append(iconImg(off?closureIcon(it.kind):it.type));h.append(document.createTextNode(off?(KINDS[it.kind]||'Closure'):(TYPES[it.type]||'Hazard')));bx.append(h);
   const road=off&&it.road?it.road:(it.sn?it.sn.ch.name:'');bx.append(el('p',null,(road?road+', ':'')+nearPlace(it.lat,it.lon)));
   if(off){bx.append(el('p','who',(it.agency?'From Caltrans':'Official closure'+(it.by?', posted by '+it.by:''))));if(it.agency&&it.reopen)bx.append(el('p',null,'Scheduled to end '+it.reopen));if(it.at)bx.append(el('p',null,'Posted '+clock(it.at)+' ('+ago(it.at)+')'));}
   else{bx.append(el('p','who','Reported by '+(it.nick||'someone with no nickname')));
@@ -325,7 +330,7 @@ function markMine(k){try{const v=JSON.parse(localStorage.getItem('rw_mine')||'[]
 function getNick(){try{return localStorage.getItem('rw_nick')||'';}catch(e){return '';}}
 function saveNick(n){try{localStorage.setItem('rw_nick',n);}catch(e){}}
 function cleanNick(s){return (s||'').replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ').trim().slice(0,24);}
-const TYPES={crash:'Crash',tree:'Tree or wires down',debris:'Rocks or debris',flood:'Flooding',slow:'Slow traffic',animal:'Animal on road',other:'Other hazard'};
+const TYPES={closed:'Road closed',crash:'Crash',tree:'Tree or wires down',debris:'Rocks or debris',flood:'Flooding',slow:'Slow traffic',animal:'Animal on road',other:'Other hazard'};
 const ago=t=>{if(!t)return '';const m=Math.max(0,Math.round((Date.now()-t)/60e3));return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' hr ago';};
 let items=[],selected=null,draft=null,canPost=false,view=null,reports=null,closures=null,Graphic=null,me=null;
 const status=$('status'),panel=$('panel');
@@ -341,7 +346,7 @@ const exitEls=EXITS.map(ex=>{const li=el('li'),b=el('button','rowb');b.type='but
   return {ex,pill};});
 function render(){const box=$('items');box.replaceChildren();
   for(const it of items){const off=it.src==='closure',card=el('div','item'+(off?' official':'')+(it.key===selected?' sel':''));card.dataset.key=it.key;
-    const hd=el('div','hd');if(!off)hd.append(iconImg(it.type));else if(it.agency)hd.append(iconImg(it.kind==='full'?'ctfull':'ctwork'));hd.append(el('b',null,off?(KINDS[it.kind]||'Closure'):(TYPES[it.type]||'Hazard')),el('span','tag'+(off?'':' c'),off?(it.agency||'Official'):'Community'));card.append(hd);
+    const hd=el('div','hd');if(!off)hd.append(iconImg(it.type));else hd.append(iconImg(closureIcon(it.kind)));hd.append(el('b',null,off?(KINDS[it.kind]||'Closure'):(TYPES[it.type]||'Hazard')),el('span','tag'+(off?'':' c'),off?(it.agency||'Official'):'Community'));card.append(hd);
     const road=off&&it.road?it.road:(it.sn?it.sn.ch.name:'');card.append(el('p',null,(road?road+', ':'')+nearPlace(it.lat,it.lon)));
     if(it.note)card.append(el('p',null,it.note));
     let meta=off?('Posted '+ago(it.at)+(it.by?' by '+it.by:'')+(it.reopen?'. Expected to reopen '+it.reopen:'')):((it.nick?'Reported by '+it.nick+'. ':'')+'Last confirmed '+ago(it.at)+(it.confirms?'. Confirmed by '+it.confirms:''));
@@ -356,7 +361,7 @@ async function loadItems(){if(!reports||!closures)return;const out=[];
       const fs=await lyr.queryFeatures(q);for(const f of fs.features){const a=f.attributes,g=f.geometry;if(!g)continue;const it={src,oid:a[lyr.objectIdField],key:src+a[lyr.objectIdField],lat:g.latitude??g.y,lon:g.longitude??g.x};
         if(src==='closure')Object.assign(it,{kind:a.kind==='lane'?'lane':'full',road:a.road||'',note:a.reason||'',reopen:a.reopen_est||'',by:a.posted_by||'',at:a.start_time||0});
         else Object.assign(it,{type:TYPES[a.type]?a.type:'other',note:a.note||'',nick:cleanNick(a.nickname),first:a.first_reported||0,cleared:+a.cleared||0,confirms:+a.confirms||0,at:a.last_confirmed||0});
-        it.sn=snap(P(it.lat,it.lon),60);out.push(it);}}catch(e){status.textContent='Could not refresh. Showing the last list';}}
+        it.sn=snap(P(it.lat,it.lon),15);out.push(it);}}catch(e){status.textContent='Could not refresh. Showing the last list';}}
   // "Still there" and "Cleared" are posted as fresh copies (the public can only add), so fold copies of one report together
   const groups=new Map(),keep=[],hide=[];
   for(const it of out){if(it.src!=='report'){keep.push(it);continue;}it.g=it.first?it.type+'|'+it.first:[it.type,it.lat.toFixed(5),it.lon.toFixed(5),'x'].join('|');(groups.get(it.g)||groups.set(it.g,[]).get(it.g)).push(it);}
@@ -415,6 +420,7 @@ $('locBtn').onclick=()=>locate(p=>{showMe(p,true);locOn(true);},()=>{locOn(false
     if(!reports||!closures){status.textContent='Map layers are missing';return;}
     await Promise.all([reports.load(),closures.load()]);reports.outFields=closures.outFields=['*'];
     reports.renderer={type:'unique-value',field:'type',defaultSymbol:{type:'picture-marker',url:iconURL('other'),width:'30px',height:'30px'},uniqueValueInfos:Object.keys(ICON).map(k=>({value:k,symbol:{type:'picture-marker',url:iconURL(k),width:'30px',height:'30px'}}))};reports.refreshInterval=closures.refreshInterval=0.5;
+    if(!ICON.ctfull)ctIcons();closures.renderer={type:'unique-value',field:'kind',defaultSymbol:closureSymbol('full'),uniqueValueInfos:[{value:'lane',symbol:closureSymbol('lane')}]};map.reorder(closures,map.layers.length-1);   // closures draw over community reports
     canPost=!!(reports.capabilities&&reports.capabilities.operations&&reports.capabilities.operations.supportsAdd);
     status.textContent=canPost?'Live':'Live. Reporting opens soon';
     // Setting the report spot: take the tap three ways (the map's instant tap, its normal click, and the raw touch), so a tap is not lost on phones
